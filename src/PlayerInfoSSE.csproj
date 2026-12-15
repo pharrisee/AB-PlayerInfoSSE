@@ -1,0 +1,65 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Builds PlayerInfoSSE.dll for 7 Days to Die V3.5.
+
+    Server-side only: the web dashboard and its SSE handler run in the host
+    process, so clients never need this DLL. Compiles on Linux/WSL against the
+    game's Managed DLLs; the output is plain net48 IL.
+
+    Configure the game install via the 7DTD_DIR environment variable:
+      7DTD_DIR="/mnt/c/Program Files (x86)/Steam/steamapps/common/7 Days To Die" dotnet build -c Release
+
+    A successful Release build copies the DLL into AB-PlayerInfoSSE/
+    (the shippable mod folder).
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <AssemblyName>PlayerInfoSSE</AssemblyName>
+    <RootNamespace>PlayerInfoSSE</RootNamespace>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <DebugType>none</DebugType>
+    <Nullable>disable</Nullable>
+
+    <GameDir Condition="'$(GameDir)' == '' and '$(7DTD_DIR)' != ''">$(7DTD_DIR)</GameDir>
+    <GameDir Condition="'$(GameDir)' == ''">/mnt/c/Program Files (x86)/Steam/steamapps/common/7 Days To Die</GameDir>
+    <ManagedDir Condition="'$(ManagedDir)' == '' and Exists('$(GameDir)/7DaysToDie_Data/Managed/Assembly-CSharp.dll')">$(GameDir)/7DaysToDie_Data/Managed</ManagedDir>
+    <ManagedDir Condition="'$(ManagedDir)' == ''">$(GameDir)/7DaysToDieServer_Data/Managed</ManagedDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(ManagedDir)/Assembly-CSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="LogLibrary">
+      <HintPath>$(ManagedDir)/LogLibrary.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(ManagedDir)/UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Utf8Json">
+      <HintPath>$(ManagedDir)/Utf8Json.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <Target Name="CheckGameReferences" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(ManagedDir)/Assembly-CSharp.dll')"
+           Text="Assembly-CSharp.dll not found under '$(ManagedDir)'. Set 7DTD_DIR to your 7 Days to Die install." />
+  </Target>
+
+  <Target Name="CopyToModFolder" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(MSBuildProjectDirectory)/../" />
+  </Target>
+
+</Project>
