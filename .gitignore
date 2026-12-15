@@ -1,0 +1,21 @@
+# Build output
+bin/
+obj/
+*.dll
+*.pdb
+*.xml.bak
+
+# IDE / editor
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.userprefs
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
