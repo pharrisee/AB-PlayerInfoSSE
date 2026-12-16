@@ -153,10 +153,13 @@ Example (truncated):
 
 | Element | Default | Meaning |
 |---|---|---|
-| `Enabled` | `true` | Master switch; false registers no game handlers |
-| `DebugLog` | `false` | Log channel registration |
+| `Enabled` | `true` | Master switch; false registers no snapshot handlers |
+| `DebugLog` | `false` | Log an extra `channel ready` line when the SSE event is constructed (event name + permission module); config load/reload lines are always logged |
 | `IntervalSeconds` | `30` | Periodic snapshot interval per online player; `0` disables periodic snapshots; clamped 0-3600 |
 | `SendOnSpawn` | `true` | Emit a snapshot on `PlayerSpawnedInWorld` (join/respawn) |
+
+`mod-config.xml` is polled about once a second during gameplay; edits are
+reloaded without restarting the game or world.
 
 ## Files
 

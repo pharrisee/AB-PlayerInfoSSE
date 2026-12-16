@@ -26,21 +26,47 @@ namespace PlayerInfoSSE
         public PlayerInfoEvent(SseHandler _parent)
             : base(_parent, _reuseEncodingBuffer: true, _name: "playerinfo")
         {
-            if (!Settings.Enabled)
+            PlayerInfoMod.Add(this);
+            ApplySettings();
+        }
+
+        internal void ApplySettings()
+        {
+            if (stopped)
             {
                 return;
             }
-            PlayerInfoMod.Add(this);
+            if (!Settings.Enabled)
+            {
+                Unsubscribe();
+                return;
+            }
             if (Settings.SendOnSpawn)
             {
-                ModEvents.PlayerSpawnedInWorld.RegisterHandler(OnPlayerSpawned);
-                subscribedSpawn = true;
+                if (!subscribedSpawn)
+                {
+                    ModEvents.PlayerSpawnedInWorld.RegisterHandler(OnPlayerSpawned);
+                    subscribedSpawn = true;
+                }
+            }
+            else if (subscribedSpawn)
+            {
+                ModEvents.PlayerSpawnedInWorld.UnregisterHandler(OnPlayerSpawned);
+                subscribedSpawn = false;
             }
             if (Settings.IntervalSeconds > 0)
             {
+                if (!subscribedUpdate)
+                {
+                    ModEvents.GameUpdate.RegisterHandler(OnGameUpdate);
+                    subscribedUpdate = true;
+                }
                 nextSendTicks = DateTime.UtcNow.Ticks;
-                ModEvents.GameUpdate.RegisterHandler(OnGameUpdate);
-                subscribedUpdate = true;
+            }
+            else if (subscribedUpdate)
+            {
+                ModEvents.GameUpdate.UnregisterHandler(OnGameUpdate);
+                subscribedUpdate = false;
             }
         }
 
@@ -51,6 +77,11 @@ namespace PlayerInfoSSE
                 return;
             }
             stopped = true;
+            Unsubscribe();
+        }
+
+        private void Unsubscribe()
+        {
             if (subscribedSpawn)
             {
                 ModEvents.PlayerSpawnedInWorld.UnregisterHandler(OnPlayerSpawned);

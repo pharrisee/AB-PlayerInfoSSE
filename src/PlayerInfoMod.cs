@@ -17,16 +17,62 @@ namespace PlayerInfoSSE
     public class PlayerInfoMod : IModApi
     {
         internal static readonly List<PlayerInfoEvent> Instances = new List<PlayerInfoEvent>();
+        private static Mod modInstance;
+        private static DateTime lastConfigWriteUtc;
+        private static long nextConfigCheckTicks;
 
         public void InitMod(Mod _modInstance)
         {
+            modInstance = _modInstance;
             Settings.Load(_modInstance);
+            lastConfigWriteUtc = ConfigWriteTimeUtc();
 
+            ModEvents.GameUpdate.RegisterHandler(OnGameUpdate);
             ModEvents.WorldShuttingDown.RegisterHandler(OnWorldShuttingDown);
             ModEvents.GameShutdown.RegisterHandler(OnGameShutdown);
 
             Log.Out($"[PlayerInfoSSE] loaded: enabled={Settings.Enabled}, " +
                     $"interval={Settings.IntervalSeconds}s, sendOnSpawn={Settings.SendOnSpawn}");
+        }
+
+        private static void OnGameUpdate(ref ModEvents.SGameUpdateData _data)
+        {
+            long now = DateTime.UtcNow.Ticks;
+            if (now < nextConfigCheckTicks)
+            {
+                return;
+            }
+            nextConfigCheckTicks = now + TimeSpan.TicksPerSecond;
+            DateTime writeUtc = ConfigWriteTimeUtc();
+            if (writeUtc == lastConfigWriteUtc)
+            {
+                return;
+            }
+            lastConfigWriteUtc = writeUtc;
+            Settings.Load(modInstance);
+            for (int i = 0; i < Instances.Count; i++)
+            {
+                Instances[i].ApplySettings();
+            }
+            Log.Out($"[PlayerInfoSSE] config reloaded: enabled={Settings.Enabled}, " +
+                    $"interval={Settings.IntervalSeconds}s, sendOnSpawn={Settings.SendOnSpawn}");
+        }
+
+        private static DateTime ConfigWriteTimeUtc()
+        {
+            string file = Settings.FilePath;
+            if (string.IsNullOrEmpty(file))
+            {
+                return DateTime.MinValue;
+            }
+            try
+            {
+                return SdFile.Exists(file) ? SdFile.GetLastWriteTimeUtc(file) : DateTime.MinValue;
+            }
+            catch
+            {
+                return DateTime.MinValue;
+            }
         }
 
         internal static void Add(PlayerInfoEvent _event)
@@ -65,6 +111,7 @@ namespace PlayerInfoSSE
         internal static bool DebugLog;
         internal static int IntervalSeconds = 30;
         internal static bool SendOnSpawn = true;
+        internal static string FilePath;
 
         internal static void Load(Mod _modInstance)
         {
@@ -75,6 +122,7 @@ namespace PlayerInfoSSE
             try
             {
                 string file = _modInstance.Path + "/mod-config.xml";
+                FilePath = file;
                 if (!SdFile.Exists(file))
                 {
                     Log.Warning("[PlayerInfoSSE] mod-config.xml not found - using defaults");

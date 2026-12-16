@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- AB-PlayerInfoSSE tuning. Read at mod load. A missing element keeps its default. -->
+<!-- AB-PlayerInfoSSE tuning. Reloaded when this file changes. A missing element keeps its current value. -->
 <Config>
 
-    <!-- Master switch. false = no game handlers are registered. -->
+    <!-- Master switch. false = no playerinfo snapshot handlers are registered. -->
     <Enabled>true</Enabled>
 
-    <!-- Log channel registration and config load. -->
+    <!-- Log an extra "channel ready" line when the SSE event is constructed
+         (event name and webevent.<name> permission module). Config load/reload
+         messages are always logged regardless of this setting. -->
     <DebugLog>false</DebugLog>
 
     <!-- Emit a playerInfo snapshot for each online player every N seconds.
