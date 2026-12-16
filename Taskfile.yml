@@ -29,6 +29,7 @@ tasks:
     desc: Build and package the mod into DIST_DIR/AB-PlayerInfoSSE.zip
     deps: [build]
     silent: true
+    aliases: [pkg, dist]
     cmds:
       - |
         python3 - "{{.DIST_DIR}}" "{{.MOD_NAME}}" <<'PY'
