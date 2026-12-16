@@ -49,22 +49,30 @@ One JSON object per player per event.
 |---|---|
 | `timestamp`, `trigger`, `respawnReason` | UTC ISO timestamp; `spawn` or `interval`; `RespawnType` on spawn |
 | `entityId`, `name`, `platformId` | Player identity |
-| `client` | `platformId`, `crossPlatformId`, `device`, `ping`, `ip` (`null` when unavailable) |
+| `client` | `platformId`, `crossPlatformId`, `ping`, `ip` (`null` when unavailable); the whole object is `null` when no `ClientInfo` exists (host local player) |
 | `admin`, `spectator`, `dead`, `godMode`, `crouching`, `inTrader`, `teamNumber` | Player flags |
 | `position`, `blockPosition`, `rotation` | World and block location |
 | `biome`, `prefab`, `day`, `worldTime` | Biome object, POI name (if tracked), world clock |
-| `stats` | `health`/`stamina`/`food`/`water` objects `{value,max,modifiedMax,percent}`, `coreTemp`, `level`, `xpNeededForNextLevel`, `xpRemaining`, `levelProgress`, `skillPoints`, `gameStage`, `killedZombies`, `killedPlayers`, `deaths`, `score`, `totalItemsCrafted`, `playTimeSeconds`, `currentLifeSeconds`, `longestLifeSeconds` |
-| `buffs` | Active buffs: `{name,durationSeconds,stacks,paused}` |
+| `stats` | `health`/`stamina`/`food`/`water` objects `{value,max,modifiedMax,percent}`, `level`, `xpNeededForNextLevel`, `xpRemaining`, `levelProgress`, `skillPoints`, `gameStage`, `killedZombies`, `killedPlayers`, `deaths`, `score`, `totalItemsCrafted`, `playTimeSeconds`, `currentLifeSeconds`, `longestLifeSeconds` |
+| `buffs` | Active buffs: `{name,durationSeconds,stackEffectMultiplier,paused}` |
 | `inventory.backpack` | `capacity`, `usedSlots`, `items` |
 | `inventory.belt` | `size`, `selectedSlot`, `items` |
-| `inventory.equipment` | `size`, `insulation`, `waterproof`, `items` |
-| `inventory.held` | `slot`, `holstered`, `usingBareHand`, `item` (`null` when bare hand/empty) |
-| `party`, `attachedTo`, `activeQuest` | Party id/leader/members, vehicle/entity attachment, active quest if present |
+| `inventory.equipment` | `size`, `items` |
+| `inventory.held` | `slot`, `usingBareHand`, `item` (`null` when bare hand/empty) |
+| `party`, `attachedTo`, `activeQuest` | Party id/leader/members, vehicle/entity attachment, active quest `{name,state,phase}` if present (`phase` only when state is `InProgress`) |
 
 Inventory items include `slot`, `item` (internal name), `name`, `count`,
 `quality`, `durability`, `maxDurability`, `percentUsesLeft` and `mods`
 (installed modification internal names). Empty slots are omitted; the `slot`
 field preserves their position.
+
+On a dedicated server the live `EntityPlayer` backpack and toolbelt are not
+updated by client inventory changes, so they are read from the latest client
+snapshot (`ClientInfo.latestPlayerData`); equipment and held item are live
+server state. `score` and `skillPoints` are read from that same snapshot
+because the server does not update them live for remote players.
+`activeQuest` is resolved from the server-side quest journal, which is
+refreshed when the client sends its player data.
 
 Example (truncated):
 
@@ -76,7 +84,7 @@ Example (truncated):
   "entityId": 171,
   "name": "Player",
   "platformId": "Steam_76561198000000000",
-  "client": {"platformId":"Steam_76561198000000000","crossPlatformId":null,"device":"Windows","ping":42,"ip":"203.0.113.10"},
+  "client": {"platformId":"Steam_76561198000000000","crossPlatformId":null,"ping":42,"ip":"203.0.113.10"},
   "admin": false,
   "spectator": false,
   "dead": false,
@@ -96,7 +104,6 @@ Example (truncated):
     "stamina": {"value":100.0,"max":100.0,"modifiedMax":100.0,"percent":1.0},
     "food": {"value":85.0,"max":100.0,"modifiedMax":100.0,"percent":0.85},
     "water": {"value":90.0,"max":100.0,"modifiedMax":100.0,"percent":0.9},
-    "coreTemp": 70.0,
     "level": 12,
     "xpNeededForNextLevel": 15000,
     "xpRemaining": 4200,
@@ -112,7 +119,7 @@ Example (truncated):
     "currentLifeSeconds": 3600.0,
     "longestLifeSeconds": 5400.0
   },
-  "buffs": [{"name":"buffNearDeathTrauma","durationSeconds":30.0,"stacks":1,"paused":false}],
+  "buffs": [{"name":"buffNearDeathTrauma","durationSeconds":30.0,"stackEffectMultiplier":1,"paused":false}],
   "inventory": {
     "backpack": {"capacity":45,"usedSlots":1,"items":[
       {"slot":0,"item":"resourceWood","name":"Wood","count":120,"quality":0,"durability":0.0,"maxDurability":0,"percentUsesLeft":1.0,"mods":[]}
@@ -120,8 +127,8 @@ Example (truncated):
     "belt": {"size":10,"selectedSlot":0,"items":[
       {"slot":0,"item":"gunHandgunT1Pistol","name":"Pipe Pistol","count":1,"quality":2,"durability":180.0,"maxDurability":200,"percentUsesLeft":0.9,"mods":[]}
     ]},
-    "equipment": {"size":13,"insulation":0.0,"waterproof":0.0,"items":[]},
-    "held": {"slot":0,"holstered":false,"usingBareHand":false,"item":{
+    "equipment": {"size":13,"items":[]},
+    "held": {"slot":0,"usingBareHand":false,"item":{
       "item":"gunHandgunT1Pistol","name":"Pipe Pistol","count":1,"quality":2,"durability":180.0,"maxDurability":200,"percentUsesLeft":0.9,"mods":[]
     }}
   },

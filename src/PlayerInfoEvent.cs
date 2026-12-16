@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using UnityEngine;
 using Utf8Json;
 using Webserver.SSE;
@@ -178,11 +179,11 @@ namespace PlayerInfoSSE
             writer.WriteUInt64(world != null ? world.worldTime : 0UL);
 
             Property(ref writer, ref first, "stats");
-            WriteStats(ref writer, _player);
+            WriteStats(ref writer, _player, client);
             Property(ref writer, ref first, "buffs");
             WriteBuffs(ref writer, _player);
             Property(ref writer, ref first, "inventory");
-            WriteInventory(ref writer, _player);
+            WriteInventory(ref writer, _player, client);
             Property(ref writer, ref first, "party");
             WriteParty(ref writer, _player);
             Property(ref writer, ref first, "attachedTo");
@@ -207,8 +208,6 @@ namespace PlayerInfoSSE
             WriteNullableString(ref _writer, _client.PlatformId != null ? _client.PlatformId.CombinedString : null);
             Property(ref _writer, ref first, "crossPlatformId");
             WriteNullableString(ref _writer, _client.CrossplatformId != null ? _client.CrossplatformId.CombinedString : null);
-            Property(ref _writer, ref first, "device");
-            _writer.WriteString(_client.device.ToString());
             Property(ref _writer, ref first, "ping");
             _writer.WriteInt32(_client.ping);
             Property(ref _writer, ref first, "ip");
@@ -228,7 +227,7 @@ namespace PlayerInfoSSE
             _writer.WriteEndObject();
         }
 
-        private static void WriteStats(ref JsonWriter _writer, EntityPlayer _player)
+        private static void WriteStats(ref JsonWriter _writer, EntityPlayer _player, ClientInfo _client)
         {
             PlayerEntityStats stats = _player.PlayerStats;
             Progression progression = _player.Progression;
@@ -243,8 +242,6 @@ namespace PlayerInfoSSE
             WriteStat(ref _writer, stats != null ? stats.Food : null);
             Property(ref _writer, ref first, "water");
             WriteStat(ref _writer, stats != null ? stats.Water : null);
-            Property(ref _writer, ref first, "coreTemp");
-            _writer.WriteSingle(stats != null ? stats.CoreTemp : 0f);
 
             Property(ref _writer, ref first, "level");
             _writer.WriteInt32(progression != null ? progression.Level : 0);
@@ -255,7 +252,7 @@ namespace PlayerInfoSSE
             Property(ref _writer, ref first, "levelProgress");
             _writer.WriteSingle(progression != null ? progression.GetLevelProgressPercentage() : 0f);
             Property(ref _writer, ref first, "skillPoints");
-            _writer.WriteInt32(progression != null ? progression.SkillPoints : 0);
+            _writer.WriteInt32(ReadClientSkillPoints(_client, progression != null ? progression.SkillPoints : 0));
             Property(ref _writer, ref first, "gameStage");
             _writer.WriteInt32(_player.gameStage);
 
@@ -266,7 +263,7 @@ namespace PlayerInfoSSE
             Property(ref _writer, ref first, "deaths");
             _writer.WriteInt32(_player.Died);
             Property(ref _writer, ref first, "score");
-            _writer.WriteInt32(_player.Score);
+            _writer.WriteInt32(_client != null && _client.latestPlayerData != null ? _client.latestPlayerData.score : _player.Score);
             Property(ref _writer, ref first, "totalItemsCrafted");
             _writer.WriteUInt32(_player.totalItemsCrafted);
             Property(ref _writer, ref first, "playTimeSeconds");
@@ -276,6 +273,39 @@ namespace PlayerInfoSSE
             Property(ref _writer, ref first, "longestLifeSeconds");
             _writer.WriteSingle(_player.longestLife * 60f);
             _writer.WriteEndObject();
+        }
+
+        private static int ReadClientSkillPoints(ClientInfo _client, int _fallback)
+        {
+            if (_client == null || _client.latestPlayerData == null)
+            {
+                return _fallback;
+            }
+            MemoryStream blob = _client.latestPlayerData.progressionData;
+            if (blob == null || blob.Length < 9)
+            {
+                return _fallback;
+            }
+            try
+            {
+                int skillPoints = _fallback;
+                StreamUtils.FromBlob(blob, _reader =>
+                {
+                    if (_reader.ReadByte() != 3)
+                    {
+                        return;
+                    }
+                    _reader.ReadUInt16();
+                    _reader.ReadInt32();
+                    skillPoints = _reader.ReadUInt16();
+                });
+                return skillPoints;
+            }
+            catch (Exception e)
+            {
+                Log.Warning("[PlayerInfoSSE] playerInfo progression snapshot: " + e.Message);
+                return _fallback;
+            }
         }
 
         private static void WriteStat(ref JsonWriter _writer, Stat _stat)
@@ -321,7 +351,7 @@ namespace PlayerInfoSSE
                     _writer.WriteString(buff.BuffName);
                     Property(ref _writer, ref first, "durationSeconds");
                     _writer.WriteSingle(buff.DurationInSeconds);
-                    Property(ref _writer, ref first, "stacks");
+                    Property(ref _writer, ref first, "stackEffectMultiplier");
                     _writer.WriteInt32(buff.StackEffectMultiplier);
                     Property(ref _writer, ref first, "paused");
                     _writer.WriteBoolean(buff.Paused);
@@ -331,11 +361,30 @@ namespace PlayerInfoSSE
             _writer.WriteEndArray();
         }
 
-        private static void WriteInventory(ref JsonWriter _writer, EntityPlayer _player)
+        private static void WriteInventory(ref JsonWriter _writer, EntityPlayer _player, ClientInfo _client)
         {
-            Bag bag = _player.bag;
-            Inventory inventory = _player.inventory;
+            Inventory liveInventory = _player.inventory;
             Equipment equipment = _player.equipment;
+
+            Bag bag = ReadClientBag(_client) ?? _player.bag;
+            ItemStackGrid beltGrid = null;
+            int beltSize = 0;
+            int selectedSlot = -1;
+            if (!TryReadClientToolbelt(_client, out beltGrid, out int snapshotSelected))
+            {
+                beltGrid = liveInventory != null ? liveInventory.ItemGrid : null;
+                beltSize = liveInventory != null ? liveInventory.Length : 0;
+                selectedSlot = liveInventory != null ? liveInventory.holdingItemIdx : -1;
+            }
+            else
+            {
+                beltSize = beltGrid.Length;
+                selectedSlot = liveInventory != null ? liveInventory.holdingItemIdx : snapshotSelected;
+                if (selectedSlot < 0 || selectedSlot >= beltSize)
+                {
+                    selectedSlot = snapshotSelected;
+                }
+            }
 
             bool first = true;
             _writer.WriteBeginObject();
@@ -355,11 +404,11 @@ namespace PlayerInfoSSE
             bool firstBelt = true;
             _writer.WriteBeginObject();
             Property(ref _writer, ref firstBelt, "size");
-            _writer.WriteInt32(inventory != null ? inventory.Length : 0);
+            _writer.WriteInt32(beltSize);
             Property(ref _writer, ref firstBelt, "selectedSlot");
-            _writer.WriteInt32(inventory != null ? inventory.holdingItemIdx : -1);
+            _writer.WriteInt32(selectedSlot);
             Property(ref _writer, ref firstBelt, "items");
-            WriteItems(ref _writer, inventory != null ? inventory.ItemGrid : null);
+            WriteItems(ref _writer, beltGrid);
             _writer.WriteEndObject();
 
             Property(ref _writer, ref first, "equipment");
@@ -367,10 +416,6 @@ namespace PlayerInfoSSE
             _writer.WriteBeginObject();
             Property(ref _writer, ref firstEquipment, "size");
             _writer.WriteInt32(equipment != null ? equipment.GetSlotCount() : 0);
-            Property(ref _writer, ref firstEquipment, "insulation");
-            _writer.WriteSingle(equipment != null ? equipment.GetTotalInsulation() : 0f);
-            Property(ref _writer, ref firstEquipment, "waterproof");
-            _writer.WriteSingle(equipment != null ? equipment.GetTotalWaterproof() : 0f);
             Property(ref _writer, ref firstEquipment, "items");
             WriteItems(ref _writer, equipment != null ? equipment.ItemGrid : null);
             _writer.WriteEndObject();
@@ -381,20 +426,82 @@ namespace PlayerInfoSSE
             _writer.WriteEndObject();
         }
 
+        private static Bag ReadClientBag(ClientInfo _client)
+        {
+            if (_client == null || _client.latestPlayerData == null)
+            {
+                return null;
+            }
+            MemoryStream blob = _client.latestPlayerData.bagData;
+            if (blob == null || blob.Length == 0)
+            {
+                return null;
+            }
+            try
+            {
+                Bag bag = null;
+                StreamUtils.FromBlob(blob, _reader =>
+                {
+                    bag = Bag.Read(_reader, XUiC_ItemStack.StackLocationTypes.Backpack, StreamModeRead.Persistency, null);
+                });
+                return bag;
+            }
+            catch (Exception e)
+            {
+                Log.Warning("[PlayerInfoSSE] playerInfo bag snapshot: " + e.Message);
+                return null;
+            }
+        }
+
+        private static bool TryReadClientToolbelt(ClientInfo _client, out ItemStackGrid _grid, out int _selectedSlot)
+        {
+            _grid = null;
+            _selectedSlot = -1;
+            if (_client == null || _client.latestPlayerData == null)
+            {
+                return false;
+            }
+            MemoryStream blob = _client.latestPlayerData.inventoryData;
+            if (blob == null || blob.Length == 0)
+            {
+                return false;
+            }
+            try
+            {
+                ItemStackGrid grid = null;
+                int selected = -1;
+                StreamUtils.FromBlob(blob, _reader =>
+                {
+                    _reader.ReadByte();
+                    grid = ItemStackGrid.Read(_reader, StreamModeRead.Persistency);
+                    selected = _reader.ReadByte();
+                });
+                if (grid == null)
+                {
+                    return false;
+                }
+                _grid = grid;
+                _selectedSlot = selected;
+                return true;
+            }
+            catch (Exception e)
+            {
+                Log.Warning("[PlayerInfoSSE] playerInfo toolbelt snapshot: " + e.Message);
+                return false;
+            }
+        }
+
         private static void WriteHeld(ref JsonWriter _writer, EntityPlayer _player)
         {
             Inventory inventory = _player.inventory;
             Hand hand = _player.Hand;
-            ItemStack stack = inventory != null ? inventory.holdingItemStack : null;
-            bool holstered = hand != null && hand.IsHolstered;
+            ItemStack stack = inventory != null && hand != null ? inventory.holdingItemStack : null;
             bool usingBareHand = hand != null && hand.UsingBareHand();
 
             bool first = true;
             _writer.WriteBeginObject();
             Property(ref _writer, ref first, "slot");
             _writer.WriteInt32(inventory != null ? inventory.holdingItemIdx : -1);
-            Property(ref _writer, ref first, "holstered");
-            _writer.WriteBoolean(holstered);
             Property(ref _writer, ref first, "usingBareHand");
             _writer.WriteBoolean(usingBareHand);
             Property(ref _writer, ref first, "item");
@@ -592,7 +699,8 @@ namespace PlayerInfoSSE
 
         private static void WriteActiveQuest(ref JsonWriter _writer, EntityPlayer _player)
         {
-            Quest quest = _player.QuestJournal != null ? _player.QuestJournal.ActiveQuest : null;
+            QuestJournal journal = _player.QuestJournal;
+            Quest quest = journal != null ? (journal.ActiveQuest ?? journal.FindActiveQuest()) : null;
             if (quest == null)
             {
                 _writer.WriteNull();
@@ -605,8 +713,11 @@ namespace PlayerInfoSSE
             _writer.WriteString(questClass != null && questClass.Name != null ? questClass.Name : string.Empty);
             Property(ref _writer, ref first, "state");
             _writer.WriteString(quest.CurrentState.ToString());
-            Property(ref _writer, ref first, "phase");
-            _writer.WriteInt32(quest.CurrentPhase);
+            if (quest.CurrentState == Quest.QuestState.InProgress)
+            {
+                Property(ref _writer, ref first, "phase");
+                _writer.WriteInt32(quest.CurrentPhase);
+            }
             _writer.WriteEndObject();
         }
 
