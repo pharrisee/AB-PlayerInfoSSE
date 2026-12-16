@@ -178,7 +178,9 @@ reloaded without restarting the game or world.
 - `ModInfo.xml` carries `status="disabled"` while this is a reference example.
   Enable it with `task enable MOD=AB-PlayerInfoSSE`, then `task build MOD=AB-PlayerInfoSSE`
   and `task install MOD=AB-PlayerInfoSSE` (close the game first; it locks DLLs).
-  A client-hosted world needs Anti-Cheat off to load it.
+  Dedicated servers load it with EAC on (the game skips the EAC mod check in
+  dedicated-server mode); a client-hosted world needs Anti-Cheat off because the
+  host loads the DLL.
 
 ## Build
 

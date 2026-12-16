@@ -5,8 +5,7 @@
 <xml game-version-min="3.5.0" game-version-max="3.5.*" game-version-verified="3.5.0" status="disabled">
     <Name value="AB-PlayerInfoSSE" />
     <DisplayName value="AB Player Info SSE Example" />
-    <Description value="7 Days to Die 3.5 - Server-side example: adds the playerinfo SSE channel via AbsEvent and SseHandler.AddEvent, emitting playerInfo snapshots (location, stats, buffs, backpack/belt/equipment/held inventory) on spawn and optionally on an interval. Permission module: webevent.playerinfo. EAC off (custom code)." />
+    <Description value="7 Days to Die 3.5 - Server-side example: adds the playerinfo SSE channel via AbsEvent and SseHandler.AddEvent, emitting playerInfo snapshots (location, stats, buffs, backpack/belt/equipment/held inventory) on spawn and optionally on an interval. Permission module: webevent.playerinfo." />
     <Author value="Phil" />
     <Version value="1.0.0" />
-    <SkipWithAntiCheat value="true" />
 </xml>
