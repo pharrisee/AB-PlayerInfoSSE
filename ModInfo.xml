@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Our own attributes, not 7 Days to Die fields: the game reads only the child elements below,
-     so it ignores these. They drive this repo's tooling - the version window the mod is built
-     for, and status="disabled" to keep a mod out of installs and distributions. -->
-<xml game-version-min="3.5.0" game-version-max="3.5.*" game-version-verified="3.5.0" status="disabled">
+     so it ignores these. They record the game version window this mod is built for. -->
+<xml game-version-min="3.5.0" game-version-max="3.5.*" game-version-verified="3.5.0">
     <Name value="AB-PlayerInfoSSE" />
     <DisplayName value="AB Player Info SSE Example" />
     <Description value="7 Days to Die 3.5 - Server-side example: adds the playerinfo SSE channel via AbsEvent and SseHandler.AddEvent, emitting playerInfo snapshots (location, stats, buffs, backpack/belt/equipment/held inventory) on spawn and optionally on an interval. Permission module: webevent.playerinfo." />
