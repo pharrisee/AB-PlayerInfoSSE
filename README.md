@@ -183,7 +183,7 @@ reloaded without restarting the game or world.
 ## Build
 
 ```
-cd Mods/AB-PlayerInfoSSE/src
+cd src
 dotnet build -c Release
 ```
 

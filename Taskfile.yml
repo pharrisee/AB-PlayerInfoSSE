@@ -1,0 +1,52 @@
+version: "3"
+
+# Build and package AB-PlayerInfoSSE. `task --list` shows everything.
+#
+#   task build            # compile Release DLL into the mod folder
+#   task package          # build and zip the shippable mod into dist/
+#   task clean            # remove build output and dist/
+
+set: [pipefail]
+
+vars:
+  MOD_NAME: AB-PlayerInfoSSE
+  DIST_DIR: dist
+  DOTNET_FLAGS: ""
+
+tasks:
+  default:
+    desc: Show the available tasks
+    silent: true
+    cmds:
+      - task --list
+
+  build:
+    desc: Build PlayerInfoSSE.dll (Release) into the mod folder
+    cmds:
+      - dotnet build src/PlayerInfoSSE.csproj -c Release {{.DOTNET_FLAGS}}
+
+  package:
+    desc: Build and package the mod into DIST_DIR/AB-PlayerInfoSSE.zip
+    deps: [build]
+    silent: true
+    cmds:
+      - |
+        python3 - "{{.DIST_DIR}}" "{{.MOD_NAME}}" <<'PY'
+        import os, sys, zipfile
+        dist_dir, mod_name = sys.argv[1], sys.argv[2]
+        files = ["ModInfo.xml", "mod-config.xml", "PlayerInfoSSE.dll", "README.md"]
+        missing = [f for f in files if not os.path.isfile(f)]
+        if missing:
+            sys.exit("missing packaged files: " + ", ".join(missing))
+        os.makedirs(dist_dir, exist_ok=True)
+        out = os.path.join(dist_dir, mod_name + ".zip")
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
+            for f in files:
+                zf.write(f, f)
+        print("packaged " + mod_name + " -> " + out)
+        PY
+
+  clean:
+    desc: Remove build output and the distribution directory
+    cmds:
+      - rm -rf src/bin src/obj "{{.DIST_DIR}}" PlayerInfoSSE.dll

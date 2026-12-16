@@ -4,6 +4,7 @@ obj/
 *.dll
 *.pdb
 *.xml.bak
+dist/
 
 # IDE / editor
 .vs/
